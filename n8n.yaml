@@ -1,0 +1,28 @@
+version: '3.8'
+services:
+  n8n:
+    image: blowsnow/n8n-chinese
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "15678:5678"
+
+    environment:
+      - N8N_TRUST_PROXY=true
+      # 网络相关配置
+      - NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+      - 114.114.114.114
+    dns_opt:
+      - attempts:3
+      - timeout:2
+    # 使用自定义 DNS 搜索域
+    dns_search:
+      - .
+    # 直接映射 IP 地址（可选）
+    extra_hosts:
+      - "api.deepseek.com:116.205.40.113"
+    volumes:
+      - ./data:/home/node/.n8n
