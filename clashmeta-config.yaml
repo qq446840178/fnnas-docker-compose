@@ -1,0 +1,94 @@
+# ========================
+# 1. 基础设置
+# ========================
+mixed-port: 7890
+external-controller: '0.0.0.0:9090'
+allow-lan: true
+log-level: info
+ipv6: false
+mode: rule  # 必须是 rule 模式，不能是 global！
+
+# ========================
+# 2. TUN 模式设置 (接管流量)
+# ========================
+tun:
+  enable: true
+  stack: system          # NAS 一般建议用 system
+  auto-route: true       # 自动添加路由表，把流量吸进来
+  auto-detect-interface: true # 自动检测网卡
+  dns-hijack:
+    - any:53             # 劫持所有 DNS 请求
+
+# ========================
+# 3. DNS 设置 (必须配置，否则 TUN 无法工作)
+# ========================
+dns:
+  enable: true
+  listen: 0.0.0.0:1053
+  enhanced-mode: fake-ip # 强烈推荐 fake-ip，防止 NAS 系统 DNS 污染
+  fake-ip-range: 198.18.0.1/16
+  default-nameserver:    # 用于解析下方 nameserver 的域名
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver:            # 国内 DNS，解析国内域名
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  fallback:              # 国外 DNS，解析国外域名
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+
+# ========================
+# 4. 代理提供者 (你的机场)
+# ========================
+proxy-providers:
+  pokemon:
+    type: http
+    url: "你的订阅链接"
+    interval: 3600
+    path: ./pokemon.yaml
+    health-check:
+      enable: true
+      interval: 600
+      url: http://www.gstatic.com/generate_204
+
+# ========================
+# 5. 策略组
+# ========================
+proxy-groups:
+  - name: 🚀 节点选择
+    type: select
+    proxies:
+      - DIRECT      # 允许手动选直连
+    use:
+      - pokemon
+
+  - name: 🐟 漏网之鱼
+    type: select
+    proxies:
+      - 🚀 节点选择
+      - DIRECT
+
+# ========================
+# 6. 规则 (省流量的核心！！)
+# ========================
+# 这里使用了 GeoSite 和 GeoIP 数据库，自动区分国内国外
+geodata-mode: true
+geox-url:
+  geoip: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat"
+  geosite: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat"
+
+rules:
+  # 1. 局域网和私有地址 -> 直连 (不走流量)
+  - GEOIP,PRIVATE,DIRECT,no-resolve
+  
+  # 2. 常见的中国应用和域名 -> 直连 (不走流量)
+  - GEOSITE,CN,DIRECT
+  
+  # 3. 中国的 IP 地址 -> 直连 (不走流量)
+  - GEOIP,CN,DIRECT
+  
+  # 4. 剩下的所有东西（国外网站、被墙的网站） -> 走代理
+  - MATCH,🐟 漏网之鱼
